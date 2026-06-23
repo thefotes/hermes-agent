@@ -67,6 +67,29 @@ TICKER_SUCCESS_FILE = CRON_DIR / "ticker_last_success"
 # drift apart.
 TICKER_INTERVAL_SECONDS = 60
 
+
+def _refresh_paths_for_current_home() -> None:
+    """Keep module-level cron paths aligned with the active Hermes home.
+
+    Older code intentionally cached these paths at import time. That is unsafe
+    in profile gateway startup: CLI argument parsing may set ``HERMES_HOME``
+    after modules have already imported ``cron.jobs``, leaving a profile
+    gateway reading/writing the default profile's jobs.json while resolving
+    scripts/skills against the profile. Recompute lazily at every storage
+    boundary so each process/thread uses the current ``get_hermes_home()``.
+    """
+    global HERMES_DIR, CRON_DIR, JOBS_FILE, TICKER_HEARTBEAT_FILE, TICKER_SUCCESS_FILE, OUTPUT_DIR
+    current_home = get_hermes_home().resolve()
+    if current_home == HERMES_DIR:
+        return
+    HERMES_DIR = current_home
+    CRON_DIR = HERMES_DIR / "cron"
+    JOBS_FILE = CRON_DIR / "jobs.json"
+    TICKER_HEARTBEAT_FILE = CRON_DIR / "ticker_heartbeat"
+    TICKER_SUCCESS_FILE = CRON_DIR / "ticker_last_success"
+    OUTPUT_DIR = CRON_DIR / "output"
+
+
 # In-process lock protecting load_jobs→modify→save_jobs cycles.
 # Required when tick() runs jobs in parallel threads — without this,
 # concurrent mark_job_run / advance_next_run calls can clobber each other.
@@ -270,6 +293,7 @@ def _secure_file(path: Path):
 
 def ensure_dirs():
     """Ensure cron directories exist with secure permissions."""
+    _refresh_paths_for_current_home()
     CRON_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     _secure_dir(CRON_DIR)

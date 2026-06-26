@@ -8,6 +8,22 @@ platforms: [linux, macos, windows]
 
 Use this skill for filesystem-first Obsidian vault work: reading notes, listing notes, searching note files, creating notes, appending content, and adding wikilinks.
 
+## Retrieval preflight (default before Obsidian side effects)
+
+Before creating, appending to, or substantially rewriting an Obsidian note — and before creating/updating a Todoist task that came from Obsidian/project-note reasoning — run the local retrieval preflight and inspect likely existing artifacts. Do this even when you already know a plausible destination, because the preflight is meant to prevent duplicate notes/tasks.
+
+1. Resolve the vault path first.
+2. Refresh the local index when safe and cheap:
+   `hermes obsidian-index update --vault "<absolute vault path>"`
+3. Query likely existing artifacts with compact JSON output:
+   `hermes obsidian-index retrieve "<topic / intended note or task>" --vault "<absolute vault path>" --top-k 5 --include-sensitive redact --workflow obsidian --caller "<session/cron/task>"`
+4. Read the exact candidate files and line ranges with `read_file` before any write/task side effect. Use each candidate's `path`, `lines`, and `evidence.read_target`; do not rely on snippets alone.
+5. If a candidate is relevant, extend or patch the existing note/task instead of creating a parallel one. If confidence is low, conflicting, or sensitive, read the closest candidates and no-op/block rather than guessing.
+
+Privacy rule: the retrieval index and ranking are local. Keep sensitive/private note contents local by using the default `--include-sensitive redact`; cloud-facing prompts should receive compact candidate paths, line anchors, reasons, and redacted summaries unless the user explicitly asks for the sensitive context and you have a narrow verified need.
+
+If the `obsidian-index` plugin/CLI is unavailable, fall back to `search_files` over the resolved vault and still read likely candidates before side effects; mention the missing preflight in your result.
+
 ## Vault path
 
 Use a known or resolved vault path before calling file tools.

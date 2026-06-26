@@ -230,8 +230,6 @@ def retrieve_existing_candidates(
                 continue
 
             sensitive = sensitivity != "normal"
-            if sensitive and not allow_sensitive_snippets:
-                warnings.append(f"sensitive candidate snippet redacted: {note['path']}")
             snippet = _snippet_for(
                 best_chunk["chunk_text"],
                 query_terms,
@@ -262,6 +260,9 @@ def retrieve_existing_candidates(
 
         ranked.sort(key=lambda item: item["score"], reverse=True)
         candidates = ranked[:top_k]
+        for candidate in candidates:
+            if candidate.get("sensitivity") != "normal" and not allow_sensitive_snippets:
+                warnings.append(f"sensitive candidate snippet redacted: {candidate['path']}")
         top_score = float(candidates[0]["score"]) if candidates else 0.0
         confidence = _confidence(top_score)
         if not candidates:

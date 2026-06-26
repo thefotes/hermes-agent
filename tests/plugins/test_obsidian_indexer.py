@@ -340,3 +340,15 @@ def test_eval_runner_scores_fixture_cases_and_writes_snippet_safe_report(tmp_pat
     markdown = report_path.read_text(encoding="utf-8")
     assert "Private Zepbound weekly update" not in markdown
     assert "| `jeep-overview-video-shoot-plan` | yes |" in markdown
+
+
+def test_obsidian_skill_documents_retrieval_preflight_contract():
+    repo_root = Path(__file__).parents[2]
+    skill_text = (repo_root / "skills" / "note-taking" / "obsidian" / "SKILL.md").read_text(encoding="utf-8")
+    readme_text = (repo_root / "plugins" / "obsidian_index" / "README.md").read_text(encoding="utf-8")
+
+    assert "hermes obsidian-index retrieve" in skill_text
+    assert "before creating/updating a Todoist task" in skill_text
+    assert "Read the exact candidate files and line ranges" in skill_text
+    assert "--include-sensitive redact" in skill_text
+    assert "Existing cron schedules are not auto-mutated" in readme_text

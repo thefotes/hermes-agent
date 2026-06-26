@@ -18,3 +18,14 @@ Commands:
 Sensitive notes are searched and ranked locally. The retrieval command defaults to `--include-sensitive redact`, which returns candidate paths/line anchors but redacts broad snippets for sensitive notes; use `include` only when local prompt exposure is intended, or `exclude` to omit sensitive candidates from output.
 
 The scanner reads Markdown files and git metadata only; it never writes to the vault.
+
+## Workflow wiring contract
+
+The shipped `obsidian` skill is the rollout surface for broad Phase 1 usage. Any Hermes session or cron that loads the skill and intends to create/update Obsidian notes or Obsidian-derived Todoist tasks should:
+
+1. run `hermes obsidian-index update --vault "<absolute vault path>"` when a refresh is safe,
+2. run `hermes obsidian-index retrieve "<topic>" --vault "<absolute vault path>" --top-k 5 --include-sensitive redact --workflow obsidian --caller "<session/cron/task>"`,
+3. pass only the compact JSON candidates (paths, line anchors, scores, sensitivity, redacted snippets) to cloud-facing prompts,
+4. read exact candidate files/line ranges locally before deciding to patch, create, no-op, or create/update a related Todoist task.
+
+This deliberately stays as a plugin CLI plus skill contract instead of a broad core model tool, preserving prompt-cache/tool-schema footprint. Existing cron schedules are not auto-mutated by this plugin; update individual cron prompts only after their retrieval/update path is tested.

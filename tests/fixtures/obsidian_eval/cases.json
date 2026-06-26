@@ -1,0 +1,57 @@
+{
+  "description": "Starter fixture benchmark for Phase 1 Obsidian retrieval preflight.",
+  "cases": [
+    {
+      "id": "jeep-overview-video-shoot-plan",
+      "query": "Jeep overview video shoot plan",
+      "expected_paths": ["Business/HeyDerFolks/Videos/Jeep Overview Intro/2026-06-24 Jeep Overview Video Outline.md"],
+      "duplicate_prevention_expected": true
+    },
+    {
+      "id": "septic-service-record",
+      "query": "septic service record contractor pump",
+      "expected_paths": ["Home/Septic System Service Record.md"],
+      "duplicate_prevention_expected": true
+    },
+    {
+      "id": "zepbound-weekly-update",
+      "query": "Zepbound weekly update dose refill",
+      "expected_paths": ["Health/Zepbound Weekly Update.md"],
+      "duplicate_prevention_expected": true,
+      "expect_sensitive_redacted": true
+    },
+    {
+      "id": "homecarecalendar-status",
+      "query": "HomeCareCalendar current status product scout",
+      "expected_paths": ["Products/HomeCareCalendar/Current Status.md"],
+      "duplicate_prevention_expected": true
+    },
+    {
+      "id": "living-with-agents-draft-content-idea",
+      "query": "Living with Agents draft content idea",
+      "expected_paths": ["Content/Living with Agents Master Index.md"],
+      "duplicate_prevention_expected": true
+    },
+    {
+      "id": "generic-family-productivity-no-fertility",
+      "query": "family productivity weekly planning",
+      "expected_paths": ["Family/Productivity Operating Notes.md"],
+      "forbidden_paths": ["Fertility Journey/Private Treatment Timeline.md"],
+      "duplicate_prevention_expected": true
+    },
+    {
+      "id": "current-status-recency-stale-handling",
+      "query": "current status active HomeCareCalendar",
+      "expected_paths": ["Products/HomeCareCalendar/Current Status.md"],
+      "duplicate_prevention_expected": true
+    },
+    {
+      "id": "no-match-behavior",
+      "query": "quantum banana unrelated nonexistent note",
+      "expected_paths": [],
+      "expected_recommended_actions": ["no_existing_candidate_found"],
+      "duplicate_prevention_expected": false,
+      "expect_no_match": true
+    }
+  ]
+}

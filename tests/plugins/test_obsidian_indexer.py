@@ -6,6 +6,7 @@ import sqlite3
 import time
 from pathlib import Path
 
+from plugins.obsidian_index.eval import _aggregate_metrics, rebuild_and_run_eval, write_report_markdown
 from plugins.obsidian_index.indexer import ObsidianIndex, parse_note
 from plugins.obsidian_index.retrieval import ObsidianRetriever
 
@@ -262,3 +263,80 @@ def test_retrieve_no_match_returns_empty_candidates(tmp_path):
     assert payload["confidence"] == 0.0
     assert payload["candidates"] == []
     assert payload["warnings"]
+
+
+def test_eval_accounting_aggregates_required_metrics():
+    results = [
+        {
+            "passed": True,
+            "latency_ms": 10.0,
+            "checks": {
+                "recall_at_3": True,
+                "recall_at_5": True,
+                "precision_at_1": True,
+                "citation_path_line_presence": True,
+                "duplicate_prevention_recommendation": True,
+                "sensitive_cloud_exposure_guard": True,
+                "no_match_behavior": True,
+                "latency": True,
+            },
+        },
+        {
+            "passed": False,
+            "latency_ms": 30.0,
+            "checks": {
+                "recall_at_3": False,
+                "recall_at_5": True,
+                "precision_at_1": False,
+                "citation_path_line_presence": True,
+                "duplicate_prevention_recommendation": False,
+                "sensitive_cloud_exposure_guard": True,
+                "no_match_behavior": True,
+                "latency": True,
+            },
+        },
+    ]
+
+    metrics = _aggregate_metrics(results)
+
+    assert metrics["all_cases_passed"] is False
+    assert metrics["recall_at_3"] == 0.5
+    assert metrics["recall_at_5"] == 1.0
+    assert metrics["precision_at_1"] == 0.5
+    assert metrics["citation_path_line_presence"] == 1.0
+    assert metrics["duplicate_prevention_recommendation"] == 0.5
+    assert metrics["sensitive_cloud_exposure_guard"] == 1.0
+    assert metrics["mean_latency_ms"] == 20.0
+
+
+def test_eval_runner_scores_fixture_cases_and_writes_snippet_safe_report(tmp_path):
+    fixture_root = Path(__file__).parents[1] / "fixtures" / "obsidian_eval"
+    db = tmp_path / "obsidian.sqlite"
+    report_path = tmp_path / "baseline.md"
+
+    report = rebuild_and_run_eval(
+        fixture_root / "cases.json",
+        vault_path=fixture_root / "vault",
+        db_path=db,
+        rebuild=True,
+    )
+    write_report_markdown(report, report_path)
+
+    assert report["case_count"] == 8
+    assert report["metrics"]["all_cases_passed"] is True
+    assert report["metrics"]["recall_at_3"] == 1.0
+    assert report["metrics"]["recall_at_5"] == 1.0
+    assert report["metrics"]["precision_at_1"] == 1.0
+    assert report["metrics"]["citation_path_line_presence"] == 1.0
+    assert report["metrics"]["duplicate_prevention_recommendation"] == 1.0
+    assert report["metrics"]["sensitive_cloud_exposure_guard"] == 1.0
+    assert report["metrics"]["no_match_behavior"] == 1.0
+    zepbound = next(result for result in report["results"] if result["id"] == "zepbound-weekly-update")
+    assert zepbound["passed"] is True
+    assert zepbound["top_candidate_path"] == "Health/Zepbound Weekly Update.md"
+    no_match = next(result for result in report["results"] if result["id"] == "no-match-behavior")
+    assert no_match["candidate_paths"] == []
+    assert no_match["recommended_action"] == "no_existing_candidate_found"
+    markdown = report_path.read_text(encoding="utf-8")
+    assert "Private Zepbound weekly update" not in markdown
+    assert "| `jeep-overview-video-shoot-plan` | yes |" in markdown

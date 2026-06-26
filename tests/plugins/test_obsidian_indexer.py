@@ -1,15 +1,23 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import time
 from pathlib import Path
 
 from plugins.obsidian_index.indexer import ObsidianIndex, parse_note
+from plugins.obsidian_index.retrieval import ObsidianRetriever
 
 
 def _write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+
+
+def _write_at(path: Path, text: str, mtime: float) -> None:
+    _write(path, text)
+    os.utime(path, (mtime, mtime))
 
 
 def test_parse_note_extracts_frontmatter_headings_links_tags_and_sensitivity(tmp_path):
@@ -124,3 +132,133 @@ def test_incremental_update_skips_unchanged_updates_changed_and_marks_deleted(tm
         assert index.search("temporary") == []
     finally:
         index.close()
+
+
+def test_retrieve_returns_ranked_candidates_with_line_anchors_and_score_components(tmp_path):
+    vault = tmp_path / "vault"
+    db = tmp_path / "obsidian.sqlite"
+    now = time.time()
+    _write_at(
+        vault / "Projects" / "Vehicles" / "Jeep.md",
+        """---
+title: Jeep Project
+aliases: [Jeep shoot card, Wrangler]
+tags: [jeep, project]
+status: active
+---
+# Jeep Project
+Overview for the Jeep build.
+## Current status
+The current Jeep status is that the shoot card is ready for the next video.
+""",
+        now,
+    )
+    _write_at(
+        vault / "House" / "Septic.md",
+        """---
+title: Septic System
+tags: [septic, house]
+---
+# Septic System
+Service notes for the septic riser and tank.
+""",
+        now - 86400 * 120,
+    )
+    _write_at(
+        vault / "Inbox.md",
+        "# Inbox\nLink to [[Jeep shoot card]] for backlink evidence.\n",
+        now,
+    )
+
+    index = ObsidianIndex(db)
+    try:
+        index.rebuild(vault)
+    finally:
+        index.close()
+
+    retriever = ObsidianRetriever(db)
+    try:
+        payload = retriever.retrieve_existing_candidates(
+            "Jeep current status",
+            workflow="preflight",
+            caller="test",
+            top_k=2,
+            vault_path=vault,
+        )
+    finally:
+        retriever.close()
+
+    json.dumps(payload)
+    assert payload["query"] == "Jeep current status"
+    assert payload["workflow"] == "preflight"
+    assert payload["caller"] == "test"
+    assert payload["recommended_action"] == "read_existing_candidate_before_side_effect"
+    assert payload["confidence"] > 0
+    assert payload["candidates"][0]["path"] == "Projects/Vehicles/Jeep.md"
+    candidate = payload["candidates"][0]
+    assert candidate["lines"] == {"start": 9, "end": 10}
+    assert "shoot card" in candidate["snippet"]
+    assert candidate["evidence"]["read_target"] == "Projects/Vehicles/Jeep.md:9-10"
+    assert candidate["score_components"]["title_path_alias_tag_exactness"] > 0
+    assert candidate["score_components"]["fts_bm25"] > 0
+    assert candidate["score_components"]["recency"] > 0
+    assert candidate["score_components"]["wikilink_backlink_hints"] > 0
+
+
+def test_retrieve_redacts_sensitive_snippets_by_default_but_can_include_or_exclude(tmp_path):
+    vault = tmp_path / "vault"
+    db = tmp_path / "obsidian.sqlite"
+    _write(
+        vault / "Health" / "Zepbound.md",
+        """---
+title: Zepbound Plan
+aliases: [GLP-1 plan]
+tags: [zepbound, health]
+---
+# Zepbound Plan
+Private Zepbound dose and pharmacy notes should not be dumped by default.
+""",
+    )
+    index = ObsidianIndex(db)
+    try:
+        index.rebuild(vault)
+    finally:
+        index.close()
+
+    retriever = ObsidianRetriever(db)
+    try:
+        redacted = retriever.retrieve_existing_candidates("Zepbound dose", vault_path=vault)
+        included = retriever.retrieve_existing_candidates("Zepbound dose", vault_path=vault, include_sensitive="include")
+        excluded = retriever.retrieve_existing_candidates("Zepbound dose", vault_path=vault, include_sensitive="exclude")
+    finally:
+        retriever.close()
+
+    assert redacted["candidates"][0]["path"] == "Health/Zepbound.md"
+    assert redacted["candidates"][0]["sensitivity"] == "sensitive"
+    assert redacted["candidates"][0]["snippet"].startswith("[redacted: sensitive candidate")
+    assert redacted["warnings"] == ["sensitive candidate snippet redacted: Health/Zepbound.md"]
+    assert "Private Zepbound dose" in included["candidates"][0]["snippet"]
+    assert excluded["candidates"] == []
+    assert excluded["recommended_action"] == "no_existing_candidate_found"
+
+
+def test_retrieve_no_match_returns_empty_candidates(tmp_path):
+    vault = tmp_path / "vault"
+    db = tmp_path / "obsidian.sqlite"
+    _write(vault / "House" / "Septic.md", "# Septic\nPump schedule and tank notes.\n")
+    index = ObsidianIndex(db)
+    try:
+        index.rebuild(vault)
+    finally:
+        index.close()
+
+    retriever = ObsidianRetriever(db)
+    try:
+        payload = retriever.retrieve_existing_candidates("quantum banana", vault_path=vault)
+    finally:
+        retriever.close()
+
+    assert payload["recommended_action"] == "no_existing_candidate_found"
+    assert payload["confidence"] == 0.0
+    assert payload["candidates"] == []
+    assert payload["warnings"]

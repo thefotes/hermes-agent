@@ -12,5 +12,8 @@ Commands:
 - `hermes obsidian-index rebuild` — rebuild from scratch.
 - `hermes obsidian-index counts` — print row counts.
 - `hermes obsidian-index search "query"` — FTS5 search over title, aliases, tags, headings, chunks, and selected frontmatter.
+- `hermes obsidian-index retrieve "query" --top-k 5` — strict JSON retrieval preflight containing ranked candidates with path, line anchors, score components, snippets, sensitivity, and evidence for exact local reads before write/reasoning side effects.
+
+Sensitive notes are searched and ranked locally. The retrieval command defaults to `--include-sensitive redact`, which returns candidate paths/line anchors but redacts broad snippets for sensitive notes; use `include` only when local prompt exposure is intended, or `exclude` to omit sensitive candidates from output.
 
 The scanner reads Markdown files and git metadata only; it never writes to the vault.

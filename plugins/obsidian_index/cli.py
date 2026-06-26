@@ -6,6 +6,7 @@ import argparse
 import json
 
 from plugins.obsidian_index.indexer import DEFAULT_VAULT_PATH, ObsidianIndex
+from plugins.obsidian_index.retrieval import ObsidianRetriever
 
 
 def register_cli(subparser: argparse.ArgumentParser) -> None:
@@ -27,14 +28,44 @@ def register_cli(subparser: argparse.ArgumentParser) -> None:
     search.add_argument("--db", default="")
     search.add_argument("--limit", type=int, default=10)
 
+    retrieve = subs.add_parser("retrieve", help="Return ranked retrieval preflight candidates as strict JSON")
+    retrieve.add_argument("query")
+    retrieve.add_argument("--db", default="")
+    retrieve.add_argument("--vault", default=str(DEFAULT_VAULT_PATH))
+    retrieve.add_argument("--workflow", default="")
+    retrieve.add_argument("--caller", default="")
+    retrieve.add_argument("--top-k", type=int, default=10)
+    retrieve.add_argument(
+        "--include-sensitive",
+        default="redact",
+        choices=("redact", "include", "exclude"),
+        help="Sensitive snippet policy: redact snippets (default), include snippets, or exclude sensitive candidates",
+    )
+
     subparser.set_defaults(func=obsidian_index_command)
 
 
 def obsidian_index_command(args: argparse.Namespace) -> int:
     action = getattr(args, "obsidian_index_action", None)
     if not action:
-        print("Usage: hermes obsidian-index {update|rebuild|counts|search}")
+        print("Usage: hermes obsidian-index {update|rebuild|counts|search|retrieve}")
         return 2
+
+    if action == "retrieve":
+        retriever = ObsidianRetriever(getattr(args, "db", "") or None)
+        try:
+            payload = retriever.retrieve_existing_candidates(
+                getattr(args, "query"),
+                workflow=getattr(args, "workflow", "") or None,
+                caller=getattr(args, "caller", "") or None,
+                top_k=getattr(args, "top_k", 10),
+                vault_path=getattr(args, "vault", DEFAULT_VAULT_PATH),
+                include_sensitive=getattr(args, "include_sensitive", "redact"),
+            )
+        finally:
+            retriever.close()
+        print(json.dumps(payload, indent=2, sort_keys=True))
+        return 0
 
     index = ObsidianIndex(getattr(args, "db", "") or None)
     try:

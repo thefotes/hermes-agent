@@ -12372,6 +12372,8 @@ def main():
 
             seen_plugin_commands = set()
             for cmd_info in discover_plugin_cli_commands():
+                if cmd_info["name"] in _BUILTIN_SUBCOMMANDS:
+                    continue
                 plugin_parser = subparsers.add_parser(
                     cmd_info["name"],
                     help=cmd_info["help"],
@@ -12385,7 +12387,7 @@ def main():
 
             discover_plugins()
             for cmd_info in get_plugin_manager()._cli_commands.values():
-                if cmd_info["name"] in seen_plugin_commands:
+                if cmd_info["name"] in seen_plugin_commands or cmd_info["name"] in _BUILTIN_SUBCOMMANDS:
                     continue
                 plugin_parser = subparsers.add_parser(
                     cmd_info["name"],

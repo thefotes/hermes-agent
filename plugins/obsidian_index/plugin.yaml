@@ -1,0 +1,9 @@
+name: obsidian_index
+version: 0.1.0
+description: "Read-only deterministic Obsidian vault SQLite/FTS5 indexer with durable Hermes state."
+author: NousResearch
+kind: backend
+platforms:
+  - linux
+  - macos
+  - windows

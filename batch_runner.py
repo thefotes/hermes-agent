@@ -535,7 +535,7 @@ class BatchRunner:
         batch_size: int,
         run_name: str,
         distribution: str = "default",
-        max_iterations: int = 10,
+        max_iterations: int = 30,
         base_url: str = None,
         api_key: str = None,
         model: str = "claude-opus-4-20250514",
@@ -1152,7 +1152,7 @@ def main(
     model: str = "anthropic/claude-sonnet-4.6",
     api_key: str = None,
     base_url: str = "https://openrouter.ai/api/v1",
-    max_turns: int = 10,
+    max_turns: int = 30,
     num_workers: int = 4,
     resume: bool = False,
     verbose: bool = False,
@@ -1180,7 +1180,7 @@ def main(
         model (str): Model name to use (default: "claude-opus-4-20250514")
         api_key (str): API key for model authentication
         base_url (str): Base URL for model API
-        max_turns (int): Maximum number of tool calling iterations per prompt (default: 10)
+        max_turns (int): Maximum number of tool calling iterations per prompt (default: 30)
         num_workers (int): Number of parallel worker processes (default: 4)
         resume (bool): Resume from checkpoint if run was interrupted (default: False)
         verbose (bool): Enable verbose logging (default: False)
